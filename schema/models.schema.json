@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/bolgac/ai-llm-pricing-tracker/main/schema/models.schema.json",
+  "title": "AI LLM Pricing Dataset",
+  "type": "object",
+  "required": ["updated_at", "count", "models"],
+  "properties": {
+    "updated_at": { "type": "string", "format": "date-time" },
+    "count": { "type": "integer", "minimum": 0 },
+    "models": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/model" }
+    }
+  },
+  "$defs": {
+    "model": {
+      "type": "object",
+      "required": [
+        "id", "provider", "model", "context_window", "max_output_tokens",
+        "input_price_per_1m", "output_price_per_1m",
+        "cached_input_price_per_1m", "currency", "updated_at"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9-]+/[a-z0-9._-]+$" },
+        "provider": {
+          "type": "string",
+          "enum": ["openai", "anthropic", "google", "mistral", "deepseek", "xai"]
+        },
+        "model": { "type": "string", "minLength": 1 },
+        "context_window": { "type": ["integer", "null"] },
+        "max_output_tokens": { "type": ["integer", "null"] },
+        "input_price_per_1m": { "type": "number", "minimum": 0 },
+        "output_price_per_1m": { "type": "number", "minimum": 0 },
+        "cached_input_price_per_1m": {
+          "type": ["number", "null"], "minimum": 0
+        },
+        "currency": { "type": "string", "enum": ["USD"] },
+        "updated_at": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}
