@@ -6,7 +6,6 @@ from typing import Iterable, Optional
 
 from ..models import ModelPricing, utc_now_iso
 from ..normalization import per_token_to_per_million, slugify, to_int_or_none
-from .base import BaseCollector
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/models"
 
@@ -20,7 +19,7 @@ _PROVIDER_PREFIXES: dict[str, tuple[str, ...]] = {
 }
 
 
-class OpenRouterCollector(BaseCollector):
+class OpenRouterCollector:
     provider = "openrouter"
     pricing_url = OPENROUTER_URL
 
@@ -30,7 +29,8 @@ class OpenRouterCollector(BaseCollector):
         timeout: int = 30,
         providers: Iterable[str] | None = None,
     ) -> None:
-        super().__init__(user_agent, timeout)
+        self.user_agent = user_agent
+        self.timeout = timeout
         self.target_providers = (
             list(providers)
             if providers

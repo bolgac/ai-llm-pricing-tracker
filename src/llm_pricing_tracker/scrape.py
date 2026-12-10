@@ -1,4 +1,4 @@
-"""Self-contained live scraper — hits provider sources / OpenRouter directly.
+"""Self-contained live sync — fetches normalized LLM pricing from OpenRouter.
 
 Usage:
     python -m llm_pricing_tracker.scrape                # print summary + JSON
@@ -15,11 +15,7 @@ import logging
 import sys
 from pathlib import Path
 
-from .collectors import (
-    DEFAULT_PROVIDERS,
-    build_official_collectors,
-    build_openrouter_collector,
-)
+from .collectors import DEFAULT_PROVIDERS, build_openrouter_collector
 from .export import build_payload, export
 from .models import ModelPricing
 
@@ -31,38 +27,22 @@ def collect(
     user_agent: str,
     timeout: int,
 ) -> list[ModelPricing]:
-    by_provider: dict[str, list[ModelPricing]] = {p: [] for p in providers}
-
-    for collector in build_official_collectors(providers, user_agent, timeout):
-        try:
-            items = collector.collect()
-        except Exception:
-            logger.exception("official collector for %s raised", collector.provider)
-            items = []
-        if items:
-            by_provider[collector.provider] = items
-            logger.info("official %s: %d models", collector.provider, len(items))
-        else:
-            logger.warning("official %s returned no entries", collector.provider)
-
-    missing = [p for p, items in by_provider.items() if not items]
-    if missing:
-        try:
-            fallback = build_openrouter_collector(missing, user_agent, timeout).collect()
-        except Exception:
-            logger.exception("openrouter fallback raised")
-            fallback = []
-        for provider in missing:
-            by_provider[provider] = [m for m in fallback if m.provider == provider]
-            logger.info(
-                "openrouter fallback %s: %d models",
-                provider, len(by_provider[provider]),
-            )
+    allowed = set(providers)
+    try:
+        items = build_openrouter_collector(providers, user_agent, timeout).collect()
+    except Exception:
+        logger.exception("openrouter collector raised")
+        return []
 
     merged: dict[str, ModelPricing] = {}
-    for items in by_provider.values():
-        for model in items:
+    for model in items:
+        if model.provider in allowed:
             merged.setdefault(model.id, model)
+
+    for provider in providers:
+        count = sum(1 for m in merged.values() if m.provider == provider)
+        logger.info("openrouter %s: %d models", provider, count)
+
     return list(merged.values())
 
 
@@ -76,18 +56,27 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="llm-pricing-scrape",
         description=(
-            "Fetch live LLM pricing directly from official provider pages, "
-            "falling back to OpenRouter's public catalog."
+            "Fetch normalized live LLM pricing directly from OpenRouter's "
+            "public model catalog."
         ),
     )
-    parser.add_argument("--providers", default=None,
-                        help="Comma-separated subset (default: all 6)")
-    parser.add_argument("--output-dir", default=None,
-                        help="If set, write models.json/.min.json/.csv here")
+    parser.add_argument(
+        "--providers",
+        default=None,
+        help="Comma-separated subset (default: all 6)",
+    )
+    parser.add_argument(
+        "--output-dir",
+        default=None,
+        help="If set, write models.json/.min.json/.csv here",
+    )
     parser.add_argument("--timeout", type=int, default=30)
-    parser.add_argument("--user-agent", default="llm-pricing-tracker-scraper/0.1")
-    parser.add_argument("--json", action="store_true",
-                        help="Emit JSON to stdout (implies no --output-dir write to stdout)")
+    parser.add_argument("--user-agent", default="llm-pricing-tracker/0.1")
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="Emit JSON to stdout",
+    )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args(argv)
 
@@ -100,7 +89,7 @@ def main(argv: list[str] | None = None) -> int:
     providers = _resolve_providers(args.providers)
     models = collect(providers, args.user_agent, args.timeout)
     if not models:
-        print("scraper: no models collected", file=sys.stderr)
+        print("sync: no models collected", file=sys.stderr)
         return 1
 
     payload = build_payload(models)
@@ -113,7 +102,7 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(payload, indent=2))
     else:
         print(
-            f"scraped {payload['count']} models "
+            f"synced {payload['count']} models "
             f"(updated_at={payload['updated_at']})"
         )
         for m in payload["models"]:

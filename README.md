@@ -1,8 +1,8 @@
 <h1 align="center">AI LLM Pricing Tracker</h1>
 
 <p align="center">
-  <strong>The single, always-fresh source of truth for LLM pricing.</strong><br/>
-  Clean JSON / CSV datasets for OpenAI, Anthropic, Google Gemini, Mistral AI, DeepSeek, and xAI — refreshed automatically every day, plus a <em>self-contained</em> live scraper you can run yourself.
+  <strong>Normalized LLM pricing snapshots &amp; price-change history in one place.</strong><br/>
+  Ready-to-use JSON / minified JSON / CSV datasets for OpenAI, Anthropic, Google Gemini, Mistral AI, DeepSeek, and xAI — synced from OpenRouter with diff tracking and a <em>zero-dependency</em> CLI.
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
   <a href="#-datasets">Datasets</a> ·
   <a href="#-schema">Schema</a> ·
   <a href="#-quickstart">Quickstart</a> ·
-  <a href="#-standalone-live-scraper">Live Scraper</a> ·
+  <a href="#-standalone-live-sync">Live Sync</a> ·
   <a href="#-support--donations">Donate</a> ·
   <a href="#-contributing">Contributing</a>
 </p>
@@ -32,17 +32,18 @@
 
 ## ✨ Why this project exists
 
-Every LLM provider publishes pricing on a different page, in a different format,
-and changes it whenever they feel like it. If you're building an app that routes
-requests across models, you need **one canonical, machine-readable dataset** that
-is actually current.
+While OpenRouter exposes live model listings via its API, building routing tools,
+cost calculators, or research benchmarks often requires **normalized per-1M pricing,
+trackable price-change history, and ready-to-consume files** without writing custom
+ingestion or diffing logic yourself.
 
-This project publishes exactly that — an automated, diff-tracked dataset that is:
+This project provides exactly that — a clean, diff-tracked dataset built on top of
+OpenRouter:
 
-- **Fresh**: re-verified on a recurring daily schedule.
-- **Normalized**: every price is in **USD per 1M tokens**, so you can compare directly.
-- **Deterministic**: only real price changes cause new commits — no noisy churn.
-- **Self-servable**: the same logic is shipped as a **zero-dependency** CLI you can run yourself.
+- **Change-tracked**: diffs each run against the prior snapshot so you can trace price changes over time.
+- **Normalized**: every price is converted to **USD per 1M tokens** with consistent model slugs and fields.
+- **Deterministic**: only real price changes produce new commits — no noisy churn.
+- **Ready-to-use**: published as static `JSON`, `min.json`, and `CSV` files alongside a **zero-dependency** CLI.
 
 ---
 
@@ -51,16 +52,15 @@ This project publishes exactly that — an automated, diff-tracked dataset that 
 The datasets in this repository are updated automatically by a
 **continuous verification pipeline** running on a private worker:
 
-1. Every cycle, the worker scrapes official provider pricing pages.
-2. If a provider page blocks or yields nothing, it falls back to
-   [OpenRouter's public model catalog](https://openrouter.ai/api/v1/models).
-3. New values are diffed against the last snapshot.
-4. **Only if something actually changed** does the worker commit and push:
+1. Every cycle, the worker fetches normalized model pricing from
+   [OpenRouter's public model catalog](https://openrouter.ai/api/v1/models) for the target providers.
+2. New values are normalized, validated, and diffed against the last snapshot (recording price history on the server).
+3. **Only if something actually changed** does the worker commit and push:
 
    > `chore(data): refresh LLM pricing snapshot`
 
 That means every commit in `data/` corresponds to a real, verified pricing
-change — you can watch the entire market move over time in `git log`.
+change — you can inspect how model pricing evolves over time in `git log`.
 
 **Cadence:** daily by default; configurable in the worker.
 
@@ -127,7 +127,7 @@ Each `Model`:
 ```python
 import json, urllib.request
 
-URL = "https://raw.githubusercontent.com/bolgac/ai-llm-pricing-tracker/main/data/models.json"
+URL = "[https://raw.githubusercontent.com/bolgac/ai-llm-pricing-tracker/main/data/models.json](https://raw.githubusercontent.com/bolgac/ai-llm-pricing-tracker/main/data/models.json)"
 with urllib.request.urlopen(URL, timeout=30) as resp:
     data = json.loads(resp.read())
 
@@ -152,9 +152,9 @@ curl -fsSL https://raw.githubusercontent.com/bolgac/ai-llm-pricing-tracker/main/
   | jq -r '.models[] | select(.provider=="openai") | "\(.id)\t\(.input_price_per_1m)\t\(.output_price_per_1m)"'
 ```
 
-## 🕸 Standalone Live Scraper
+## 🕸 Standalone Live Sync
 
-The public repo also ships a completely self-contained scraper — zero dependencies, hits official provider pages directly, falls back to OpenRouter when a page is dynamic, blocked, or empty. No hosted file is ever used.
+The public repo also ships a self-contained, zero-dependency sync script that fetches normalized pricing directly from OpenRouter and exports `JSON`, `min.json`, and `CSV` files.
 
 ```bash
 git clone https://github.com/bolgac/ai-llm-pricing-tracker.git
@@ -175,10 +175,9 @@ python -m llm_pricing_tracker.scrape --output-dir data
 
 ### Behavior
 
-1. For each of the 6 providers, try the official pricing page.
-2. Any provider that returns no rows → retried against `https://openrouter.ai/api/v1/models`.
-3. Per-provider failures are isolated — one bad source never sinks the run.
-4. All output is validated against `schema/models.schema.json` before being written.
+1. Fetches and filters models for the selected providers from `https://openrouter.ai/api/v1/models`.
+2. Normalizes per-token prices to USD per 1M tokens and standardizes model slugs and metadata.
+3. Validates all output against `schema/models.schema.json` before writing files.
 
 You can also install it as a CLI:
 

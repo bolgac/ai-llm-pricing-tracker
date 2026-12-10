@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ai-llm-pricing-tracker"
-version = "0.1.0"
-description = "Open dataset + self-contained live scraper for AI LLM pricing (USD per 1M tokens)."
+version = "0.1.5"
+description = "Open normalized dataset + OpenRouter live sync & diff tracking for AI LLM pricing (USD per 1M tokens)."
 requires-python = ">=3.11"
 dependencies = []
 
