@@ -6,14 +6,11 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/bolgac/ai-llm-pricing-tracker/stargazers">
-    <img alt="GitHub Stars" src="https://img.shields.io/github/stars/bolgac/ai-llm-pricing-tracker?style=for-the-badge&logo=github">
-  </a>
   <a href="https://github.com/bolgac/ai-llm-pricing-tracker/commits/main">
     <img alt="Last Commit" src="https://img.shields.io/github/last-commit/bolgac/ai-llm-pricing-tracker?style=for-the-badge&logo=git">
   </a>
   <img alt="Automated Daily Sync" src="https://img.shields.io/badge/sync-daily%20automated-brightgreen?style=for-the-badge&logo=githubactions">
-  <img alt="Zero Dependencies" src="https://img.shields.io/badge/dependencies-zero-blueviolet?style=for-the-badge&logo=python">
+  <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white">
   <a href="./LICENSE">
     <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=for-the-badge">
   </a>
